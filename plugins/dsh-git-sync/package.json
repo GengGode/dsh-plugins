@@ -1,0 +1,56 @@
+{
+  "name": "dsh-git-sync",
+  "version": "4.0.0",
+  "description": "每 X 天自动检查并把 DSH 设置、插件与可选会话推送到私有 Git 仓库，支持手动推送与带快照的覆盖恢复；零第三方依赖。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "backup",
+    "sync",
+    "git",
+    "gitee",
+    "github",
+    "privacy"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zongmanqiu/dsh-plugins.git",
+    "directory": "plugins/dsh-git-sync"
+  },
+  "homepage": "https://github.com/zongmanqiu/dsh-plugins/tree/main/plugins/dsh-git-sync#readme",
+  "bugs": {
+    "url": "https://github.com/zongmanqiu/dsh-plugins/issues"
+  }
+}
