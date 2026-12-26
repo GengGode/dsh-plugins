@@ -10,7 +10,8 @@ window.__ModuleLoader__.load({
        *    宽度把手下的所有派生值保持一致。窗口或侧栏变化时，宿主更新的
        *    --dsh-conversation-column-width / --dsh-conversation-viewport-width
        *    会直接驱动这里，无需 JS 监听。
-       * 2. 不预留会话面板时，内容占据中心栏减去左右各 16px 后的全部宽度。
+       * 2. 不预留会话面板时，内容占据中心栏减去左右各 48px 后的全部宽度。
+       *    左侧这 48px 沟槽用来容纳官方轮次导航条（TurnNavigator）。
        *    会话面板停靠并设置 --dsh-chat-end-reserve 时，从右侧可用空间中
        *    让出该预留值。
        * 3. 自动宽度在拖拽时不应表现成可拖动却拖不动：隐藏宿主的拖拽把手。
@@ -20,19 +21,32 @@ window.__ModuleLoader__.load({
        *    上面的 --dsh-chat-end-reserve 自动让出 348px。
        * 5. 会话面板入场/退场时，宿主会过渡 padding。宽度也以相同时间和
        *    曲线过渡，避免内容在过渡期间短暂溢出。
+       * 6. 保留轮次导航条：DSH 的 TurnNavigator 槽宽为
+       *    (100% - 正文宽度) / 2，主会话在槽宽 < 74px 时隐藏导航条。
+       *    原来只留 32px，槽宽仅 16px，轮次刻度会消失。共留 96px 后，
+       *    槽宽为 48px，正好容纳导航条 12px 边距 + 28px 命中区域，并在
+       *    正文左侧留出 8px 间隔。74px 阈值本来是给内置宽度拖拽把手留位的，
+       *    本插件已隐藏把手，所以槽宽在 [48px, 74px) 时解除这一档隐藏。
        */
       [data-conversation-content][data-conversation-variant='main'] {
         --dsh-chat-content-width-resolved: max(
           640px,
           min(
-            calc(var(--dsh-conversation-column-width, 0px) - 32px),
-            calc(var(--dsh-conversation-viewport-width, 0px) - 32px - var(--dsh-chat-end-reserve, 0px))
+            calc(var(--dsh-conversation-column-width, 0px) - 96px),
+            calc(var(--dsh-conversation-viewport-width, 0px) - 96px - var(--dsh-chat-end-reserve, 0px))
           )
         ) !important;
       }
 
       [data-conversation-content][data-conversation-variant='main'] [data-width-handle] {
         display: none !important;
+      }
+
+      /* 原生 <48px 这一档仍会在沟槽不足时隐藏；[48px, 74px) 只为已隐藏的宽度把手留位。 */
+      @container (width >= 48px) {
+        [data-conversation-content][data-conversation-variant='main'] nav[aria-label] {
+          display: block !important;
+        }
       }
 
       [data-conversation-content][data-conversation-variant='main'] [data-session-panel-probe] {

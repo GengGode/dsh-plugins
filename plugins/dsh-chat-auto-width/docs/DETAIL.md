@@ -6,7 +6,7 @@
 
 - `--dsh-chat-content-width-resolved` 是唯一的宽度真源；
 - `--dsh-chat-content-width` 只是它的别名；
-- 输入框最大宽度、拖拽把手、会话面板 end reserve 都从 resolved 宽度派生。
+- 输入框最大宽度、拖拽把手、轮次导航条、会话面板 end reserve 都从 resolved 宽度派生。
 
 因此旧插件覆写别名后，resolved 宽度仍按默认的 `clamp(680px, column × 0.64, 880px)` 计算，造成两套宽度互相错配。新插件直接设置 resolved 宽度，并且只在主会话上生效。
 
@@ -17,18 +17,42 @@
   --dsh-chat-content-width-resolved: max(
     640px,
     min(
-      calc(var(--dsh-conversation-column-width, 0px) - 32px),
-      calc(var(--dsh-conversation-viewport-width, 0px) - 32px - var(--dsh-chat-end-reserve, 0px))
+      calc(var(--dsh-conversation-column-width, 0px) - 96px),
+      calc(var(--dsh-conversation-viewport-width, 0px) - 96px - var(--dsh-chat-end-reserve, 0px))
     )
   ) !important;
 }
 ```
 
-- `column - 32px`：中心栏减去左右各 16px。
-- `viewport - 32px - reserve`：滚动视口减去左右各 16px，并让出会话面板的 348px 预留量。
+- `column - 96px`：中心栏减去左右各 48px。
+- `viewport - 96px - reserve`：滚动视口减去左右各 48px，并让出会话面板的 348px 预留量。
 - 取 min 后与 640px 取 max：640px 是宿主手动宽度偏好的下限（`CONTENT_MIN`），不是默认自适应的 680px 下限；采用更低的 640px 是为了在较窄窗口里仍能满足会话面板的停靠探测。
 - 窗口缩放、左栏开合由宿主写入的 `--dsh-conversation-column-width` 与 `--dsh-conversation-viewport-width` 自动驱动；不需要 ResizeObserver。
 - 会话面板停靠时，宿主给 Conversation body 设置 `--dsh-chat-end-reserve: 348px`。此时 `--dsh-chat-end-reserve-max` 和 `--dsh-chat-end-inset` 由宿主自己的公式推导，最终滚动条与内容之间恰好留出面板空间。
+
+## 轮次导航条
+
+DSH 0.3 的 `TurnNavigator.module.css` 把轮次导航条放在正文左侧的独立槽中：
+
+```css
+.slot {
+  width: max(0px, calc((100% - var(--dsh-chat-content-width, 100%)) / 2));
+  container-type: inline-size;
+}
+
+@container (width < 48px) { .frame { display: none; } }
+@container (width < 74px) {
+  .frame:is([data-conversation-variant='main'] *) { display: none; }
+}
+```
+
+槽宽是单侧沟槽 `(可用列宽 - 正文宽度) / 2`。此前正文只扣除共 32px，槽宽仅 16px，于是多轮对话时整个轮次刻度列被隐藏。
+
+现在两侧共留 96px，槽宽为 48px。导航条自身需要 `left: 12px` 加 `width: 28px`，共 40px，正好还剩 8px 与正文隔开。
+
+主会话的 74px 阈值原本是为了避开 10px 宽的内置宽度把手，以及把手两侧的安全区；本插件已经隐藏了把手，所以只需要保住原生 48px 这一档。插件在 `@container (width >= 48px)` 中解除 74px 档对主会话导航条的隐藏；槽宽不足 48px 时仍沿用原生隐藏规则，不会让导航条压进正文。
+
+该规则只针对主会话正文里的 `<nav aria-label>`，不改变轮次导航的 DOM、虚拟滚动或交互逻辑。
 
 ## 会话面板停靠
 
@@ -59,20 +83,21 @@
 ## 范围和限制
 
 - 只匹配 `data-conversation-content[data-conversation-variant='main']`，嵌入会话（`embedded`）使用宿主原宽度。
-- 依赖 DSH 0.3.0-rc.2 的内部 CSS 变量与属性名（`--dsh-chat-content-width-resolved`、`--dsh-conversation-column-width`、`--dsh-conversation-viewport-width`、`--dsh-chat-end-reserve`、`--dsh-session-panel-reserve-room`、`data-session-panel-probe`）。DSH 升级后若这些名称或公式变化，需要重新适配。
+- 依赖 DSH 0.3.0-rc.5 的内部 CSS 变量与属性名（`--dsh-chat-content-width-resolved`、`--dsh-conversation-column-width`、`--dsh-conversation-viewport-width`、`--dsh-chat-end-reserve`、`--dsh-session-panel-reserve-room`、`--dsh-chat-content-width`、`data-session-panel-probe`）。DSH 升级后若这些名称、轮次导航的容器查询或公式变化，需要重新适配。
 - 插件不修改 DSH 安装目录、不写 profile 文件、不占用网络端口。Client 入口在 `ctx.effect` 内注入单个 `<style data-plugin="dsh-chat-auto-width">`，停用或热重载时由清理函数移除。
-- 当前工作区配套的旧 `dsh-wide-chat` 继续保持禁用，两者不叠加。
 
 ## 验证记录
 
-验证环境：Windows 桌面窗口 1920×1032，DSH 0.3.0-rc.2（Electron 44.11.5）。插件由插件管理器从本地目录安装；安装返回 `stage: enable`、`application: applied`、`warnings: []`。以下数值来自启用后的实时窗口。用户气泡宽度与 `0.702 × 内容列宽` 的公式基本吻合；两者相差的 1–7px 来自气泡边框和像素取整（例如窄窗 640px → 气泡 450px）。
+验证环境：Windows Desktop，DSH `0.3.0-rc.5`（Web 客户端），系统显示缩放 100%。通过系统截屏逐像素量测输入卡片宽度与正文左侧沟槽；插件由 DSH 插件管理器从本地目录安装，安装返回 `stage: enable`、`application: applied`、`warnings: []`；修改后热重载即生效，`node --check client.js` 通过。
 
-| 场景 | 结果 |
-| --- | --- |
-| 默认，左侧栏展开 | 内容列宽 1592px（1624−32），原先的 880px 上限已解除。 |
-| 折叠左侧栏 | 内容列宽 1888px（1920−32），自动铺满；展开后恢复 1592px。 |
-| 打开会话面板 | 自动让出 348px，列宽变为 1244px；消息和底部输入框都不与面板重叠。关闭面板后恢复 1592px，再次打开仍可正常停靠。 |
-| 打开右侧栏 | 聊天区随可用视口自动缩窄，不保留旧宽度；关闭右侧栏后恢复。 |
-| 窄窗 1118×738 | 列宽取插件采用的 640px 下限（用户气泡宽 450px）；会话面板自动改为宽 280px 的浮层，不挤压正文。 |
-| 窄窗最大化 | 面板由浮层自动转为停靠，列宽 1244px；无需刷新或手动调整。 |
-| 停用插件 | 列宽立即回到宿主默认 880px（用户气泡宽 618px），插件注入的样式一并移除；重新启用后恢复 1592px（用户气泡宽 1124px）。 |
+验证窗口为 1483×1400，左侧栏展开，右侧会话面板停靠，当前会话有两轮：
+
+| 版本 | 输入卡片宽度 | 正文左侧沟槽 / TurnNavigator 槽宽 | 轮次导航条 |
+| --- | --- | --- | --- |
+| 修改前（扣除共 32px） | 846px | 16px | 隐藏，主会话 `nav` 为 `display: none` |
+| 修改后（扣除共 96px） | 782px | 48px | 恢复，当前两轮各显示一条刻度（历史轮次灰色、当前轮次高亮） |
+
+- 输入卡片比修改前窄 64px，即两侧各让出 32px 给导航条所需的最小 48px 沟槽；正文、输入框和会话面板预留仍共用同一个 resolved 宽度。
+- 导航条刻度位于正文左侧沟槽内，正文起始位置与其保持间隔，没有被覆盖。
+- 将窗口改为 1759×1082 后再次截屏量测：输入卡片为 1026px，左侧沟槽按新宽度重新排布；会话到第三轮时显示两条历史轮次的灰色刻度和一条当前轮次的高亮刻度，说明导航条继续随窗口与对话轮次更新。
+- 宽度仍完全由宿主的 `--dsh-conversation-column-width`、`--dsh-conversation-viewport-width` 与 `--dsh-chat-end-reserve` 驱动，没有新增定时器、DOM 写入或布局监听。

@@ -1,12 +1,13 @@
 # 聊天区自动最大宽度（dsh-chat-auto-width）
 
-DeepSeek Harness 会话页插件：让**主会话**的消息列自动使用当前最大可用宽度，并在窗口缩放、侧栏开合、会话面板停靠与隐藏时实时重算。它是旧 `dsh-wide-chat` 的全新替代实现，不修改旧插件。
+DeepSeek Harness 会话页插件：让**主会话**的消息列自动使用当前最大可用宽度，同时保留官方轮次导航条，并在窗口缩放、侧栏开合、会话面板停靠与隐藏时实时重算。它是旧 `dsh-wide-chat` 的全新替代实现，不修改旧插件。
 
 ## 效果
 
-- 消息正文列、用户气泡、代码块与底部输入框同步变宽，自动填满中心栏（左右各留 16px 安全边距）。
+- 消息正文列、用户气泡、代码块与底部输入框同步变宽，自动填满中心栏（左右各留 48px 沟槽：左侧容纳官方轮次导航条，右侧与之对称）。
 - 随窗口缩放、侧边栏开合自动调整，不需要拖动宽度把手，也没有固定最大像素值。
 - 会话面板需要停靠时，自动为它让出空间；面板隐藏时自动收回全部宽度。
+- 多轮对话的轮次刻度、悬停预览和点击跳转保持可用。
 - 仅作用于主会话（`data-conversation-variant="main"`），不影响嵌入会话。
 - 纯前端 CSS 注入：无构建步骤、无网络请求、不注册服务、不添加工具、不修改 DSH 安装目录。
 - 在「插件」中停用后立即恢复 DSH 默认宽度、宽度把手和原有的自定义宽度设置。
@@ -34,23 +35,24 @@ dsh plugin --profile web add github:zongmanqiu/dsh-plugins#path:/plugins/dsh-cha
   --dsh-chat-content-width-resolved: max(
     640px,
     min(
-      calc(var(--dsh-conversation-column-width, 0px) - 32px),
-      calc(var(--dsh-conversation-viewport-width, 0px) - 32px - var(--dsh-chat-end-reserve, 0px))
+      calc(var(--dsh-conversation-column-width, 0px) - 96px),
+      calc(var(--dsh-conversation-viewport-width, 0px) - 96px - var(--dsh-chat-end-reserve, 0px))
     )
   ) !important;
 }
 ```
 
-- `--dsh-conversation-viewport-width - 32px - --dsh-chat-end-reserve` 是自动宽度：可用视口宽度扣除左右各 16px 会话面板预留量。
-- `--dsh-conversation-column-width - 32px` 是不可超过的中心栏上限。
+- `--dsh-conversation-viewport-width - 96px - --dsh-chat-end-reserve` 是自动宽度：可用视口宽度扣除左右各 48px 的正文沟槽与会话面板预留量。
+- `--dsh-conversation-column-width - 96px` 是不可超过的中心栏上限。
 - `max(640px, …)` 使用宿主手动宽度偏好的下限 `CONTENT_MIN`（640px）；宿主默认自适应的下限是 680px，这里采用更低的 640px，以便在更窄的窗口里仍能满足会话面板的停靠探测。
 - 隐藏 `[data-width-handle]`，避免出现拖不动却仍显示的把手；同时接管会话面板探测，使面板关闭后仍可正常停靠。
+- 左侧 48px 沟槽供 `TurnNavigator` 使用（导航条自身占 `12px + 28px`，与正文间隔 `8px`）；槽宽不足 48px 时仍遵循原生规则隐藏。
 
 详细说明、旧插件的问题与验证记录见 [docs/DETAIL.md](docs/DETAIL.md)。
 
 ## 兼容性
 
-目标环境：DSH `0.3.0-rc.2`（Electron 44.11.5，Web 客户端），`package.json` 通过 `engines.dsh: "^0.3.0-rc.2"` 声明。本插件依赖 DSH 内部 CSS 变量名与布局约定；DSH 升级后若宽度机制变化，请先停用本插件并检查 DETAIL 中的兼容性说明。
+目标环境：DSH `0.3.0-rc.5`（Windows Desktop，Web 客户端），已在 `0.3.0-rc.5` 上实测；`package.json` 通过 `engines.dsh: "^0.3.0-rc.2"` 声明。本插件依赖 DSH 内部 CSS 变量名与布局约定；DSH 升级后若宽度机制变化，请先停用本插件并检查 DETAIL 中的兼容性说明。
 
 ## 仓库地址
 
